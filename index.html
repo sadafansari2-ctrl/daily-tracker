@@ -237,9 +237,16 @@ async function gMirror(i){
   const head=['Date','Weight','Kcal','Wake','Water L',...PR.map(p=>p[1]),...H.map(h=>h.l),'Mood','Energy','Note'],rows=[head];
   Object.keys(data).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&data[k]).sort().forEach(k=>{const d=data[k];rows.push([k,d.wt||'',d.kcal||'',d.wakeuptime||'',d.waterL||'',...PR.map(p=>d['p_'+p[0]]?1:''),...H.map(h=>d[h.id]===true?'Yes':d[h.id]===false?'No':''),d.mood||'',d.energy||'',d.note||''])});
   const tr=[['Task','Category','Priority','Done','Added']];(data.__todos||[]).forEach(x=>tr.push([x.text,x.cat,x.pri,x.done?'Yes':'',x.date||'']));
+  await gGrow(i,{Days:[rows.length,rows[0].length+9],Tasks:[tr.length,5]});
   await gapi('/'+P.sid+'/values:batchClear',{m:'POST',i,b:{ranges:['Days','Tasks']}});
   await gapi('/'+P.sid+'/values:batchUpdate',{m:'POST',i,b:{valueInputOption:'RAW',data:[{range:'Days!A1',values:rows},{range:'Tasks!A1',values:tr}]}});
   await gMirrorX(i,rows[0].length);
+}
+async function gGrow(i,need){
+  const mt=await gapi('/'+P.sid+'?fields=sheets.properties(sheetId,title,gridProperties)',{i}),rq=[];
+  (mt.sheets||[]).forEach(s=>{const p=s.properties,n=need[p.title];if(!n)return;const g=p.gridProperties,r=Math.max(g.rowCount,n[0]+100),c=Math.max(g.columnCount,n[1]);
+    if(r>g.rowCount||c>g.columnCount)rq.push({updateSheetProperties:{properties:{sheetId:p.sheetId,gridProperties:{rowCount:r,columnCount:c}},fields:'gridProperties.rowCount,gridProperties.columnCount'}})});
+  if(rq.length)await gapi('/'+P.sid+':batchUpdate',{m:'POST',i,b:{requests:rq}});
 }
 function colL(n){let s='';n++;while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s}
 async function gMirrorX(i,w){
@@ -250,7 +257,8 @@ async function gMirrorX(i,w){
   const pl=[['Day','Plan','Exercise','Sets','Reps']];Object.entries(data.__plan||{}).forEach(([d,v])=>(v.ex||[]).forEach(x=>pl.push([d,v.f,x.n,x.s,x.r])));
   const go=[['Area','Goal','Priority','Review','Baseline','Current','Target','Target date','Status']].concat((data.__goals||[]).map(x=>[x.a,x.n,x.pr,x.rv,x.base,x.cur,x.tg,x.td,x.st])),
   su=[['Date','Supplement','Dose','Time']].concat((data.__sup||[]).map(x=>[x.d,x.n,x.dose,x.t||''])),pf=[['Field','Value']].concat(Object.entries(data.__prof||{}));
-  await gapi('/'+P.sid+'/values:batchClear',{m:'POST',i,b:{ranges:['Gym','Food','Plan','Goals','Supplements','Profile','Days!'+colL(w)+':'+colL(w+9)]}});
+  await gGrow(i,{Days:[dx.length,w+9],Gym:[gy.length,8],Food:[fo.length,11],Plan:[pl.length,5],Goals:[go.length,9],Supplements:[su.length,4],Profile:[pf.length,2]});
+  await gapi('/'+P.sid+'/values:batchClear',{m:'POST',i,b:{ranges:['Gym','Food','Plan','Goals','Supplements','Profile','Days!'+colL(w)+':'+colL(w+8)]}});
   await gapi('/'+P.sid+'/values:batchUpdate',{m:'POST',i,b:{valueInputOption:'RAW',data:[{range:'Days!'+colL(w)+'1',values:dx},{range:'Gym!A1',values:gy},{range:'Food!A1',values:fo},{range:'Plan!A1',values:pl},{range:'Goals!A1',values:go},{range:'Supplements!A1',values:su},{range:'Profile!A1',values:pf}]}});
 }
 async function gSync(i){
